@@ -1,0 +1,980 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>PWA → APK Builder</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;700;800&display=swap" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+:root{--bg:#0a0a0f;--panel:#12121a;--border:#2a2a3a;--accent:#00ff9d;--accent2:#7c3aed;--text:#e8e8f0;--muted:#6b6b80;--error:#ff4d6d;--warn:#fbbf24;--ok:#4ade80}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:'Syne',sans-serif;min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:2rem 1rem 4rem}
+body::before{content:'';position:fixed;inset:0;background-image:linear-gradient(rgba(124,58,237,.06) 1px,transparent 1px),linear-gradient(90deg,rgba(124,58,237,.06) 1px,transparent 1px);background-size:40px 40px;pointer-events:none;z-index:0}
+.container{position:relative;z-index:1;width:100%;max-width:900px}
+header{text-align:center;margin-bottom:2rem;animation:fadeDown .6s ease both}
+.badge{display:inline-block;background:linear-gradient(135deg,var(--accent2),#4f46e5);color:#fff;font-family:'Space Mono',monospace;font-size:.65rem;padding:.25rem .75rem;border-radius:999px;letter-spacing:2px;text-transform:uppercase;margin-bottom:.9rem}
+h1{font-size:clamp(1.9rem,5vw,3rem);font-weight:800;line-height:1.1;background:linear-gradient(135deg,#fff 30%,var(--accent));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+h1 span{color:var(--accent);-webkit-text-fill-color:var(--accent)}
+.subtitle{color:var(--muted);margin-top:.5rem;font-size:.88rem;font-family:'Space Mono',monospace}
+.steps{display:flex;margin-bottom:1.5rem;border:1px solid var(--border);border-radius:12px;overflow:hidden;animation:fadeUp .5s .1s ease both}
+.step{flex:1;display:flex;align-items:center;gap:.5rem;padding:.8rem .75rem;font-size:.72rem;color:var(--muted);background:var(--panel);border-right:1px solid var(--border);transition:all .3s;font-family:'Space Mono',monospace}
+.step:last-child{border-right:none}
+.step.active{color:var(--accent);background:rgba(0,255,157,.04)}
+.step.done{color:var(--ok)}
+.step-num{width:20px;height:20px;border-radius:50%;border:1.5px solid currentColor;display:flex;align-items:center;justify-content:center;font-size:.65rem;flex-shrink:0}
+.panel{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:1.4rem;margin-bottom:1.1rem;animation:fadeUp .5s ease both}
+.panel-title{font-size:.65rem;font-family:'Space Mono',monospace;color:var(--accent);text-transform:uppercase;letter-spacing:2px;margin-bottom:1rem;display:flex;align-items:center;gap:.5rem}
+.panel-title::after{content:'';flex:1;height:1px;background:linear-gradient(to right,var(--border),transparent)}
+label{display:block;font-size:.78rem;color:var(--muted);margin-bottom:.35rem;font-family:'Space Mono',monospace}
+input[type=text],select{width:100%;background:rgba(255,255,255,.04);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:'Space Mono',monospace;font-size:.82rem;padding:.6rem .85rem;transition:border-color .2s;outline:none}
+input[type=text]:focus,select:focus{border-color:var(--accent)}
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-bottom:.9rem}
+.grid-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:1rem;margin-bottom:.9rem}
+textarea{width:100%;background:rgba(0,0,0,.5);border:1px solid var(--border);border-radius:8px;color:#a8ff78;font-family:'Space Mono',monospace;font-size:.76rem;padding:.7rem;resize:vertical;min-height:220px;outline:none;line-height:1.6;tab-size:2;transition:border-color .2s}
+textarea:focus{border-color:var(--accent)}
+.code-toolbar{display:flex;flex-wrap:wrap;gap:.45rem;margin-bottom:.6rem}
+.code-btn{background:rgba(255,255,255,.05);border:1px solid var(--border);border-radius:6px;color:var(--muted);font-family:'Space Mono',monospace;font-size:.68rem;padding:.3rem .65rem;cursor:pointer;transition:all .2s;white-space:nowrap}
+.code-btn:hover{border-color:var(--accent);color:var(--accent)}
+.drop-zone{border:2px dashed var(--border);border-radius:10px;padding:1.5rem;text-align:center;cursor:pointer;transition:all .3s;position:relative;overflow:hidden}
+.drop-zone:hover,.drop-zone.drag-over{border-color:var(--accent);background:rgba(0,255,157,.04)}
+.drop-zone input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.file-list{margin-top:.6rem;display:flex;flex-wrap:wrap;gap:.4rem}
+.file-chip{background:rgba(0,255,157,.08);border:1px solid rgba(0,255,157,.2);border-radius:6px;padding:.2rem .55rem;font-size:.7rem;font-family:'Space Mono',monospace;color:var(--accent);display:flex;align-items:center;gap:.3rem}
+.file-chip button{background:none;border:none;color:var(--error);cursor:pointer;font-size:.75rem;padding:0;line-height:1}
+input[type=color]{width:38px;height:34px;border:1px solid var(--border);border-radius:8px;padding:2px;background:var(--panel);cursor:pointer}
+.color-row{display:flex;align-items:center;gap:.6rem}
+.perms{display:flex;flex-wrap:wrap;gap:.6rem;margin-top:.3rem}
+.perm-item{display:flex;align-items:center;gap:.35rem;cursor:pointer;font-size:.78rem;font-family:'Space Mono',monospace;color:var(--text)}
+.perm-item input[type=checkbox]{accent-color:var(--accent);width:14px;height:14px;cursor:pointer}
+.tabs{display:flex;gap:.4rem;margin-bottom:.9rem;border-bottom:1px solid var(--border);padding-bottom:0}
+.tab{font-family:'Space Mono',monospace;font-size:.7rem;padding:.5rem .9rem;cursor:pointer;color:var(--muted);border:none;background:none;border-bottom:2px solid transparent;margin-bottom:-1px;transition:all .2s}
+.tab.active{color:var(--accent);border-bottom-color:var(--accent)}
+.tab-content{display:none}
+.tab-content.active{display:block}
+.preview-wrap{border:1px solid var(--border);border-radius:10px;overflow:hidden;margin-top:.5rem}
+.preview-bar{background:rgba(255,255,255,.04);border-bottom:1px solid var(--border);padding:.5rem .8rem;font-family:'Space Mono',monospace;font-size:.68rem;color:var(--muted);display:flex;align-items:center;gap:.5rem}
+.preview-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+#previewFrame{width:100%;height:340px;border:none;background:#fff;display:block}
+.btn-build{width:100%;padding:1rem;background:linear-gradient(135deg,var(--accent2),#4f46e5);color:#fff;font-family:'Syne',sans-serif;font-weight:800;font-size:1.05rem;border:none;border-radius:12px;cursor:pointer;transition:all .3s;letter-spacing:1px}
+.btn-build:hover{transform:translateY(-2px);box-shadow:0 8px 30px rgba(124,58,237,.4)}
+.btn-build:active{transform:translateY(0)}
+.btn-build:disabled{opacity:.5;cursor:not-allowed;transform:none}
+.progress-wrap{margin:1rem 0;display:none}
+.progress-wrap.show{display:block}
+.progress-bar-bg{height:6px;background:var(--border);border-radius:999px;overflow:hidden;margin-bottom:.5rem}
+.progress-bar{height:100%;background:linear-gradient(90deg,var(--accent2),var(--accent));border-radius:999px;width:0%;transition:width .35s ease}
+.progress-log{font-family:'Space Mono',monospace;font-size:.72rem;color:var(--muted)}
+.output-box{display:none;background:var(--panel);border:1px solid rgba(0,255,157,.3);border-radius:14px;padding:1.5rem;margin-top:1.1rem}
+.output-box.show{display:block;animation:fadeUp .4s ease both}
+.output-title{font-size:1.1rem;font-weight:800;color:var(--accent);margin-bottom:.25rem}
+.output-sub{font-size:.78rem;color:var(--muted);font-family:'Space Mono',monospace;margin-bottom:1.25rem}
+.action-grid{display:grid;grid-template-columns:1fr 1fr;gap:.75rem;margin-bottom:1.25rem}
+.action-btn{display:flex;align-items:center;gap:.5rem;padding:.75rem 1rem;border-radius:10px;font-family:'Syne',sans-serif;font-weight:700;font-size:.85rem;cursor:pointer;border:none;transition:all .2s;text-decoration:none;justify-content:center}
+.action-btn.primary{background:var(--accent);color:#000}
+.action-btn.primary:hover{opacity:.85;transform:translateY(-1px)}
+.action-btn.secondary{background:rgba(124,58,237,.2);color:#a78bfa;border:1px solid rgba(124,58,237,.4)}
+.action-btn.secondary:hover{background:rgba(124,58,237,.35);transform:translateY(-1px)}
+.next-steps{border-top:1px solid var(--border);padding-top:1.2rem}
+.next-steps-title{font-size:.65rem;font-family:'Space Mono',monospace;color:var(--accent);text-transform:uppercase;letter-spacing:2px;margin-bottom:.75rem}
+.next-step-item{display:flex;gap:.8rem;align-items:flex-start;margin-bottom:.8rem}
+.step-circle{width:24px;height:24px;border-radius:50%;background:linear-gradient(135deg,var(--accent2),#4f46e5);color:#fff;font-size:.68rem;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:2px}
+.step-text{font-size:.83rem;line-height:1.6;color:var(--text)}
+.step-text a{color:var(--accent);text-decoration:none}
+.step-text a:hover{text-decoration:underline}
+.step-text code{background:rgba(0,255,157,.1);padding:.1rem .35rem;border-radius:4px;font-family:'Space Mono',monospace;font-size:.75rem;color:var(--accent)}
+.ok-box{background:rgba(74,222,128,.07);border:1px solid rgba(74,222,128,.22);border-radius:8px;padding:.7rem .9rem;font-size:.77rem;font-family:'Space Mono',monospace;color:var(--ok);margin-bottom:1rem;line-height:1.6}
+.warn-box{background:rgba(251,191,36,.07);border:1px solid rgba(251,191,36,.22);border-radius:8px;padding:.7rem .9rem;font-size:.77rem;font-family:'Space Mono',monospace;color:var(--warn);margin-bottom:1rem;line-height:1.6}
+@keyframes fadeDown{from{opacity:0;transform:translateY(-16px)}to{opacity:1;transform:none}}
+@keyframes fadeUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+@media(max-width:600px){.grid-2,.grid-3,.action-grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="container">
+
+<header>
+  <div class="badge">⚡ PWA → APK Converter</div>
+  <h1>HTML/CSS/JS Code<br>→ <span>Android APK</span></h1>
+  <p class="subtitle">// fill in the form → download your build package → compile APK for free</p>
+</header>
+
+<!-- Steps -->
+<div class="steps">
+  <div class="step active" id="s1"><div class="step-num" id="sn1">1</div>&nbsp;App Info</div>
+  <div class="step" id="s2"><div class="step-num" id="sn2">2</div>&nbsp;Code</div>
+  <div class="step" id="s3"><div class="step-num" id="sn3">3</div>&nbsp;Settings</div>
+  <div class="step" id="s4"><div class="step-num" id="sn4">4</div>&nbsp;Build</div>
+</div>
+
+<!-- Panel 1 -->
+<div class="panel">
+  <div class="panel-title">01 — App Information</div>
+  <div class="grid-2">
+    <div><label>App Name *</label><input type="text" id="appName" placeholder="My Awesome App" oninput="autoPackageId()"/></div>
+    <div><label>Package ID *</label><input type="text" id="packageId" placeholder="com.example.myapp"/></div>
+  </div>
+  <div class="grid-3">
+    <div><label>Version</label><input type="text" id="version" value="1.0.0"/></div>
+    <div><label>Author</label><input type="text" id="author" placeholder="Your Name"/></div>
+    <div><label>Min Android</label>
+      <select id="minAndroid">
+        <option value="21">API 21 — Android 5.0</option>
+        <option value="23" selected>API 23 — Android 6.0</option>
+        <option value="26">API 26 — Android 8.0</option>
+        <option value="28">API 28 — Android 9.0</option>
+      </select>
+    </div>
+  </div>
+  <div><label>Description</label><input type="text" id="description" placeholder="What does your app do?"/></div>
+</div>
+
+<!-- Panel 2 -->
+<div class="panel">
+  <div class="panel-title">02 — Your Code</div>
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('paste',this)">Paste HTML</button>
+    <button class="tab" onclick="switchTab('upload',this)">Upload Files</button>
+    <button class="tab" onclick="switchTab('preview',this)">Live Preview</button>
+  </div>
+
+  <div id="tab-paste" class="tab-content active">
+    <div class="code-toolbar">
+      <button class="code-btn" onclick="demo('counter')">📱 Counter App</button>
+      <button class="code-btn" onclick="demo('todo')">✅ Todo List</button>
+      <button class="code-btn" onclick="demo('calc')">🔢 Calculator</button>
+      <button class="code-btn" onclick="demo('quiz')">🧠 Quiz App</button>
+      <button class="code-btn" onclick="document.getElementById('htmlCode').value=''">🗑 Clear</button>
+    </div>
+    <textarea id="htmlCode" spellcheck="false" placeholder="Paste your complete HTML here (include your CSS in &lt;style&gt; and JS in &lt;script&gt; tags)&#10;&#10;Or click a demo above to see a working example!"></textarea>
+  </div>
+
+  <div id="tab-upload" class="tab-content">
+    <div class="drop-zone" id="dropZone">
+      <input type="file" id="fileInput" multiple accept=".html,.css,.js,.json,.png,.jpg,.jpeg,.gif,.svg,.ico,.webp,.woff,.woff2,.ttf"/>
+      <div style="font-size:2rem;margin-bottom:.5rem">📁</div>
+      <div style="font-size:.82rem;color:var(--muted);font-family:'Space Mono',monospace">Drop files or <strong style="color:var(--accent)">click to browse</strong><br>.html .css .js .json .png .svg .ico etc.</div>
+    </div>
+    <div class="file-list" id="fileList"></div>
+    <p style="margin-top:.6rem;font-size:.72rem;color:var(--muted);font-family:'Space Mono',monospace">⚠ Must include <strong style="color:var(--warn)">index.html</strong> as the entry point</p>
+  </div>
+
+  <div id="tab-preview" class="tab-content">
+    <div class="ok-box">👁 Live preview — exactly how your app looks on Android WebView</div>
+    <div class="preview-wrap">
+      <div class="preview-bar">
+        <div class="preview-dot" style="background:#ff5f57"></div>
+        <div class="preview-dot" style="background:#febc2e"></div>
+        <div class="preview-dot" style="background:#28c840"></div>
+        <span style="margin-left:.4rem">your app preview</span>
+        <button class="code-btn" style="margin-left:auto" onclick="refreshPreview()">↻ Refresh</button>
+      </div>
+      <iframe id="previewFrame" sandbox="allow-scripts allow-forms allow-same-origin" style="width:100%;height:340px;border:none;background:#fff;display:block"></iframe>
+    </div>
+  </div>
+</div>
+
+<!-- Panel 3 -->
+<div class="panel">
+  <div class="panel-title">03 — App Settings</div>
+  <div class="grid-2" style="margin-bottom:.9rem">
+    <div><label>Theme Color</label>
+      <div class="color-row">
+        <input type="color" id="themeColor" value="#7c3aed"/>
+        <input type="text" id="themeHex" value="#7c3aed" style="width:110px"/>
+      </div>
+    </div>
+    <div><label>Background Color</label>
+      <div class="color-row">
+        <input type="color" id="bgColor" value="#0a0a0f"/>
+        <input type="text" id="bgHex" value="#0a0a0f" style="width:110px"/>
+      </div>
+    </div>
+  </div>
+  <div class="grid-2" style="margin-bottom:.9rem">
+    <div><label>Display Mode</label>
+      <select id="displayMode">
+        <option value="standalone" selected>Standalone (no browser chrome)</option>
+        <option value="fullscreen">Fullscreen</option>
+        <option value="minimal-ui">Minimal UI</option>
+        <option value="browser">Browser</option>
+      </select>
+    </div>
+    <div><label>Orientation</label>
+      <select id="orientation">
+        <option value="portrait" selected>Portrait</option>
+        <option value="landscape">Landscape</option>
+        <option value="any">Any / Auto-rotate</option>
+      </select>
+    </div>
+  </div>
+  <div>
+    <label>Android Permissions</label>
+    <div class="perms">
+      <label class="perm-item"><input type="checkbox" id="pI" checked> INTERNET</label>
+      <label class="perm-item"><input type="checkbox" id="pC"> CAMERA</label>
+      <label class="perm-item"><input type="checkbox" id="pM"> MICROPHONE</label>
+      <label class="perm-item"><input type="checkbox" id="pL"> LOCATION</label>
+      <label class="perm-item"><input type="checkbox" id="pS"> STORAGE</label>
+      <label class="perm-item"><input type="checkbox" id="pV"> VIBRATE</label>
+      <label class="perm-item"><input type="checkbox" id="pN"> NOTIFICATIONS</label>
+    </div>
+  </div>
+</div>
+
+<button class="btn-build" id="buildBtn" onclick="build()">⚡ Generate APK Package</button>
+
+<div class="progress-wrap" id="prog">
+  <div class="progress-bar-bg"><div class="progress-bar" id="bar"></div></div>
+  <div class="progress-log" id="log">Starting...</div>
+</div>
+
+<div class="output-box" id="out">
+  <div class="output-title">✅ Your APK Package is Ready!</div>
+  <div class="output-sub" id="outSub"></div>
+  <div class="action-grid">
+    <button class="action-btn primary" id="dlBtn">⬇ Download ZIP Package</button>
+    <a class="action-btn secondary" href="https://www.pwabuilder.com" target="_blank">🚀 Open PWABuilder.com →</a>
+  </div>
+  <div class="ok-box">
+    📦 <strong>Next:</strong> Download the ZIP → go to <a href="https://www.pwabuilder.com" target="_blank" style="color:var(--accent)">pwabuilder.com</a> → click "Package for stores" → Android → upload the ZIP → Generate → download your real <strong>.apk</strong> file. Takes ~60 seconds, completely free.
+  </div>
+  <div class="next-steps">
+    <div class="next-steps-title">// 3 ways to get your .apk</div>
+    <div class="next-step-item">
+      <div class="step-circle">A</div>
+      <div class="step-text"><strong>PWABuilder (easiest, free, no install):</strong><br>
+        1. Download ZIP → extract → open <a href="https://www.pwabuilder.com" target="_blank">pwabuilder.com</a><br>
+        2. Click <strong>"Package for stores"</strong> → Android → Upload Package → select <code>www/</code> folder<br>
+        3. Click Generate → download your <code>.apk</code> or <code>.aab</code>
+      </div>
+    </div>
+    <div class="next-step-item">
+      <div class="step-circle">B</div>
+      <div class="step-text"><strong>Android Studio (full control):</strong><br>
+        Extract ZIP → open <code>android/</code> in Android Studio → copy <code>www/</code> to <code>android/app/src/main/assets/www/</code> → Build → Generate Signed APK
+      </div>
+    </div>
+    <div class="next-step-item">
+      <div class="step-circle">C</div>
+      <div class="step-text"><strong>GitHub Actions (auto-build on every push):</strong><br>
+        Push ZIP to GitHub repo → included <code>.github/workflows/build.yml</code> auto-compiles APK → download from Actions tab
+      </div>
+    </div>
+  </div>
+</div>
+
+</div>
+<script>
+// ── State
+let uploadedFiles = {};
+let blob = null;
+
+// ── Auto package ID
+function autoPackageId() {
+  const pkg = document.getElementById('packageId');
+  if (pkg.dataset.manual) return;
+  const slug = document.getElementById('appName').value.trim().toLowerCase().replace(/[^a-z0-9]/g,'') || 'myapp';
+  pkg.value = 'com.example.' + slug;
+}
+document.getElementById('packageId').addEventListener('input', function(){ this.dataset.manual='1'; });
+
+// ── Color sync
+function linkColor(cId, hId) {
+  const c=document.getElementById(cId), h=document.getElementById(hId);
+  c.addEventListener('input',()=>h.value=c.value);
+  h.addEventListener('input',()=>{ if(/^#[0-9a-f]{6}$/i.test(h.value)) c.value=h.value; });
+}
+linkColor('themeColor','themeHex');
+linkColor('bgColor','bgHex');
+
+// ── Tabs
+function switchTab(name, btn) {
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(t=>t.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('tab-'+name).classList.add('active');
+  if (name==='preview') refreshPreview();
+}
+
+// ── Preview
+function refreshPreview() {
+  const code = getHtml();
+  if (!code) return;
+  const frame = document.getElementById('previewFrame');
+  const prev = frame.src;
+  frame.src = URL.createObjectURL(new Blob([code],{type:'text/html'}));
+  if (prev.startsWith('blob:')) URL.revokeObjectURL(prev);
+}
+
+// ── File uploads
+document.getElementById('fileInput').addEventListener('change', function(){ handleFiles(this.files); });
+const dz = document.getElementById('dropZone');
+dz.addEventListener('dragover', e=>{ e.preventDefault(); dz.classList.add('drag-over'); });
+dz.addEventListener('dragleave', ()=>dz.classList.remove('drag-over'));
+dz.addEventListener('drop', e=>{ e.preventDefault(); dz.classList.remove('drag-over'); handleFiles(e.dataTransfer.files); });
+function handleFiles(files) {
+  Array.from(files).forEach(f => {
+    const r = new FileReader();
+    const bin = f.type.startsWith('image/') || f.type.startsWith('font/') || /\.(woff2?|ttf|eot|ico)$/i.test(f.name);
+    r.onload = e => { uploadedFiles[f.name]={ content:e.target.result, bin }; renderChips(); };
+    bin ? r.readAsDataURL(f) : r.readAsText(f);
+  });
+}
+function renderChips() {
+  document.getElementById('fileList').innerHTML = Object.keys(uploadedFiles).map(n=>
+    `<div class="file-chip">📄 ${n} <button onclick="delete uploadedFiles['${n}'];renderChips()">✕</button></div>`
+  ).join('');
+}
+
+// ── Get main HTML
+function getHtml() {
+  return document.getElementById('htmlCode').value.trim() ||
+    (uploadedFiles['index.html'] ? uploadedFiles['index.html'].content : '');
+}
+
+// ── Demo apps
+const DEMOS = {
+counter:`<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Counter</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#1a1a2e;color:#eee;font-family:'Segoe UI',sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh}
+h1{font-size:1rem;color:#888;letter-spacing:3px;text-transform:uppercase;margin-bottom:1.5rem}
+.count{font-size:7rem;font-weight:900;color:#00ff9d;text-shadow:0 0 40px rgba(0,255,157,.4);margin-bottom:2rem;transition:transform .1s}
+.count.bump{transform:scale(1.08)}
+.btns{display:flex;gap:1rem;margin-bottom:1rem}
+button{padding:1rem 2rem;border:none;border-radius:12px;font-size:1.5rem;cursor:pointer;font-weight:700;transition:transform .12s}
+button:active{transform:scale(.92)}
+#dec{background:#ff4d6d;color:#fff}
+#inc{background:#00ff9d;color:#000}
+#rst{padding:.6rem 1.2rem;font-size:.85rem;background:#333;color:#888;border-radius:8px;border:none;cursor:pointer}
+</style>
+</head>
+<body>
+<h1>Counter</h1>
+<div class="count" id="num">0</div>
+<div class="btns">
+  <button id="dec">−</button>
+  <button id="inc">+</button>
+</div>
+<button id="rst">Reset</button>
+<script>
+let n=0;
+const el=document.getElementById('num');
+function bump(){ el.classList.add('bump'); setTimeout(()=>el.classList.remove('bump'),120); }
+document.getElementById('inc').onclick=()=>{ el.textContent=++n; bump(); };
+document.getElementById('dec').onclick=()=>{ el.textContent=--n; bump(); };
+document.getElementById('rst').onclick=()=>{ n=0; el.textContent=0; };
+<\/script>
+</body>
+</html>`,
+
+todo:`<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Todo</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#0f0f1a;color:#eee;font-family:'Segoe UI',sans-serif;max-width:480px;margin:0 auto;padding:2rem 1rem;min-height:100vh}
+h1{font-size:1.8rem;font-weight:900;color:#7c3aed;margin-bottom:1.5rem}
+.row{display:flex;gap:.5rem;margin-bottom:1.5rem}
+.row input{flex:1;background:#1e1e30;border:1px solid #333;border-radius:10px;color:#eee;padding:.75rem 1rem;font-size:1rem;outline:none}
+.row input:focus{border-color:#7c3aed}
+.row button{background:#7c3aed;color:#fff;border:none;border-radius:10px;padding:.75rem 1.2rem;font-size:1.2rem;cursor:pointer}
+.item{display:flex;align-items:center;gap:.75rem;background:#1e1e30;border-radius:10px;padding:.85rem 1rem;margin-bottom:.6rem;animation:sl .2s ease}
+.item.done{opacity:.4}
+.item.done .txt{text-decoration:line-through}
+.item input[type=checkbox]{accent-color:#7c3aed;width:20px;height:20px;cursor:pointer;flex-shrink:0}
+.txt{flex:1;font-size:.95rem}
+.del{background:none;border:none;color:#ff4d6d;font-size:1.1rem;cursor:pointer}
+.empty{text-align:center;color:#555;margin-top:3rem;font-size:.9rem}
+@keyframes sl{from{opacity:0;transform:translateX(-10px)}to{opacity:1;transform:none}}
+</style>
+</head>
+<body>
+<h1>✅ Todos</h1>
+<div class="row">
+  <input id="inp" placeholder="Add a task..." onkeydown="if(event.key==='Enter')add()"/>
+  <button onclick="add()">+</button>
+</div>
+<div id="list"></div>
+<div id="empty" class="empty">No tasks yet!</div>
+<script>
+let todos=JSON.parse(localStorage.getItem('t')||'[]');
+const save=()=>localStorage.setItem('t',JSON.stringify(todos));
+function render(){
+  const list=document.getElementById('list');
+  document.getElementById('empty').style.display=todos.length?'none':'block';
+  list.innerHTML=todos.map((t,i)=>\`<div class="item \${t.d?'done':''}">
+    <input type="checkbox" \${t.d?'checked':''} onchange="tog(\${i})"/>
+    <span class="txt">\${t.text}</span>
+    <button class="del" onclick="rem(\${i})">✕</button>
+  </div>\`).join('');
+}
+function add(){const inp=document.getElementById('inp');if(!inp.value.trim())return;todos.unshift({text:inp.value.trim(),d:false});inp.value='';save();render();}
+function tog(i){todos[i].d=!todos[i].d;save();render();}
+function rem(i){todos.splice(i,1);save();render();}
+render();
+<\/script>
+</body>
+</html>`,
+
+calc:`<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Calculator</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#111;display:flex;align-items:center;justify-content:center;min-height:100vh;font-family:'Segoe UI',sans-serif}
+.calc{background:#1c1c1e;border-radius:20px;padding:1.25rem;width:320px;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+.disp{background:#000;border-radius:12px;padding:1rem 1.25rem;text-align:right;margin-bottom:1rem}
+.expr{font-size:.82rem;color:#555;min-height:1.2em}
+.res{font-size:2.8rem;color:#fff;font-weight:300;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:.5rem}
+button{background:#2c2c2e;color:#fff;border:none;border-radius:10px;font-size:1.2rem;padding:1.1rem;cursor:pointer;transition:all .12s;font-weight:500}
+button:active{transform:scale(.92)}
+.op{background:#3a3a3c;color:#ff9f0a}
+.eq{background:#ff9f0a;color:#fff}
+.ac{background:#3a3a3c;color:#ff453a}
+.zero{grid-column:span 2;text-align:left;padding-left:1.5rem}
+</style>
+</head>
+<body>
+<div class="calc">
+  <div class="disp"><div class="expr" id="expr"></div><div class="res" id="res">0</div></div>
+  <div class="grid">
+    <button class="ac" onclick="ac()">AC</button>
+    <button class="op" onclick="sign()">+/-</button>
+    <button class="op" onclick="pct()">%</button>
+    <button class="op" onclick="op('/')">÷</button>
+    <button onclick="d('7')">7</button><button onclick="d('8')">8</button><button onclick="d('9')">9</button>
+    <button class="op" onclick="op('*')">×</button>
+    <button onclick="d('4')">4</button><button onclick="d('5')">5</button><button onclick="d('6')">6</button>
+    <button class="op" onclick="op('-')">−</button>
+    <button onclick="d('1')">1</button><button onclick="d('2')">2</button><button onclick="d('3')">3</button>
+    <button class="op" onclick="op('+')">+</button>
+    <button class="zero" onclick="d('0')">0</button>
+    <button onclick="dot()">.</button>
+    <button class="eq" onclick="eq()">=</button>
+  </div>
+</div>
+<script>
+let cur='0',prev='',opr='',nw=false;
+const R=()=>document.getElementById('res'),E=()=>document.getElementById('expr');
+const upd=()=>R().textContent=cur.length>12?parseFloat(cur).toExponential(4):cur;
+function d(n){if(nw){cur=n;nw=false;}else cur=cur==='0'?n:cur+n;upd();}
+function dot(){if(!cur.includes('.')){cur+='.';upd();}}
+function op(o){prev=cur;opr=o;nw=true;E().textContent=cur+' '+{'+':`+`,'-':'−','*':'×','/':'÷'}[o];}
+function eq(){if(!opr)return;const a=parseFloat(prev),b=parseFloat(cur);let r;if(opr==='+')r=a+b;else if(opr==='-')r=a-b;else if(opr==='*')r=a*b;else r=b?a/b:'Error';E().textContent=prev+' '+{'+':`+`,'-':'−','*':'×','/':'÷'}[opr]+' '+cur+' =';cur=String(parseFloat(r.toFixed(10)));opr='';nw=true;upd();}
+function ac(){cur='0';prev='';opr='';E().textContent='';upd();}
+function sign(){cur=String(-parseFloat(cur));upd();}
+function pct(){cur=String(parseFloat(cur)/100);upd();}
+<\/script>
+</body>
+</html>`,
+
+quiz:`<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Quiz</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#0d1117;color:#e6edf3;font-family:'Segoe UI',sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;padding:1rem}
+.card{background:#161b22;border:1px solid #30363d;border-radius:16px;padding:2rem;max-width:480px;width:100%}
+.meta{display:flex;justify-content:space-between;font-size:.78rem;color:#8b949e;margin-bottom:1.5rem}
+.prog{height:4px;background:#30363d;border-radius:2px;margin-bottom:1.5rem;overflow:hidden}
+.prog-bar{height:100%;background:linear-gradient(90deg,#7c3aed,#00ff9d);border-radius:2px;transition:width .4s ease}
+h2{font-size:1.15rem;font-weight:700;margin-bottom:1.5rem;line-height:1.5}
+.opts{display:flex;flex-direction:column;gap:.7rem}
+.opt{background:#21262d;border:1px solid #30363d;border-radius:10px;padding:.9rem 1.1rem;cursor:pointer;font-size:.92rem;transition:all .2s;text-align:left}
+.opt:hover:not(:disabled){border-color:#7c3aed;background:#2d1f5e}
+.opt.correct{border-color:#00ff9d;background:rgba(0,255,157,.12);color:#00ff9d}
+.opt.wrong{border-color:#ff4d6d;background:rgba(255,77,109,.12);color:#ff4d6d}
+.opt:disabled{cursor:default}
+.next{margin-top:1.2rem;width:100%;padding:.85rem;background:#7c3aed;color:#fff;border:none;border-radius:10px;font-size:1rem;font-weight:700;cursor:pointer;display:none}
+.score{text-align:center;padding:1rem 0}
+.score h2{font-size:2rem;color:#00ff9d;margin-bottom:.5rem}
+.score p{color:#8b949e;margin-bottom:1.5rem}
+.restart{padding:.85rem 2rem;background:#7c3aed;color:#fff;border:none;border-radius:10px;font-size:1rem;font-weight:700;cursor:pointer}
+</style>
+</head>
+<body>
+<div class="card" id="card">
+  <div class="meta"><span id="qnum">Question 1 / 5</span><span id="score">Score: 0</span></div>
+  <div class="prog"><div class="prog-bar" id="pb" style="width:0%"></div></div>
+  <h2 id="qtext"></h2>
+  <div class="opts" id="opts"></div>
+  <button class="next" id="nxt" onclick="next()">Next →</button>
+</div>
+<script>
+const Qs=[
+  {q:"What does HTML stand for?",a:["HyperText Markup Language","High Tech Modern Language","HyperText Making Language","Hyper Transfer Markup Language"],c:0},
+  {q:"Which CSS property controls text size?",a:["font-weight","text-size","font-size","text-scale"],c:2},
+  {q:"What does JS stand for?",a:["Java System","JavaScript","Just Scripting","JavaSource"],c:1},
+  {q:"Which tag creates a hyperlink in HTML?",a:["<link>","<href>","<a>","<url>"],c:2},
+  {q:"Which of these is NOT a JavaScript framework?",a:["React","Vue","Angular","Django"],c:3}
+];
+let qi=0,sc=0;
+function show(){
+  const q=Qs[qi];
+  document.getElementById('qnum').textContent=\`Question \${qi+1} / \${Qs.length}\`;
+  document.getElementById('score').textContent=\`Score: \${sc}\`;
+  document.getElementById('pb').style.width=\`\${(qi/Qs.length)*100}%\`;
+  document.getElementById('qtext').textContent=q.q;
+  document.getElementById('nxt').style.display='none';
+  document.getElementById('opts').innerHTML=q.a.map((a,i)=>
+    \`<button class="opt" onclick="ans(this,\${i},\${q.c})">\${a}</button>\`).join('');
+}
+function ans(btn,i,c){
+  document.querySelectorAll('.opt').forEach(o=>{o.disabled=true;});
+  if(i===c){btn.classList.add('correct');sc++;}
+  else{btn.classList.add('wrong');document.querySelectorAll('.opt')[c].classList.add('correct');}
+  document.getElementById('score').textContent=\`Score: \${sc}\`;
+  document.getElementById('nxt').style.display='block';
+}
+function next(){
+  qi++;
+  if(qi>=Qs.length){
+    document.getElementById('card').innerHTML=\`<div class="score">
+      <h2>\${sc}/\${Qs.length}</h2>
+      <p>\${sc===Qs.length?'Perfect score! 🎉':sc>2?'Good job! 👍':'Keep practicing! 💪'}</p>
+      <button class="restart" onclick="location.reload()">Play Again</button>
+    </div>\`;
+  } else show();
+}
+show();
+<\/script>
+</body>
+</html>`
+};
+function demo(name){ document.getElementById('htmlCode').value=DEMOS[name]; }
+
+// ── Helpers
+const sleep = ms => new Promise(r=>setTimeout(r,ms));
+function setP(pct,msg){
+  document.getElementById('bar').style.width=pct+'%';
+  document.getElementById('log').textContent=msg;
+}
+function markDone(id){
+  const el=document.getElementById(id), sn=document.getElementById('sn'+id.slice(1));
+  el.classList.remove('active'); el.classList.add('done');
+  sn.textContent='✓';
+}
+
+// ── Main build
+async function build(){
+  const appName   = document.getElementById('appName').value.trim()||'MyApp';
+  const pkgId     = document.getElementById('packageId').value.trim()||'com.example.myapp';
+  const version   = document.getElementById('version').value.trim()||'1.0.0';
+  const author    = document.getElementById('author').value.trim()||'Developer';
+  const desc      = document.getElementById('description').value.trim()||'A web app';
+  const theme     = document.getElementById('themeColor').value;
+  const bg        = document.getElementById('bgColor').value;
+  const display   = document.getElementById('displayMode').value;
+  const orient    = document.getElementById('orientation').value;
+  const minSdk    = document.getElementById('minAndroid').value;
+
+  let html = getHtml();
+  if (!html){ alert('⚠️ Please paste your HTML or upload an index.html file!'); return; }
+  if (!pkgId.includes('.')){ alert('⚠️ Package ID must have dots, e.g. com.yourname.app'); return; }
+
+  markDone('s1'); markDone('s2'); markDone('s3');
+  document.getElementById('s4').classList.add('active');
+  document.getElementById('buildBtn').disabled=true;
+  document.getElementById('prog').classList.add('show');
+  document.getElementById('out').classList.remove('show');
+
+  await sleep(150);
+
+  const slug = appName.toLowerCase().replace(/[^a-z0-9]/g,'-');
+  const pkgPath = pkgId.replace(/\./g,'/');
+
+  // ── Enrich HTML with PWA wiring
+  setP(8,'Injecting PWA wiring into HTML...');
+  await sleep(250);
+  if (!html.includes('viewport'))
+    html = html.replace('<head>',`<head>\n  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">`);
+  if (!html.includes('theme-color'))
+    html = html.replace('</head>',`  <meta name="theme-color" content="${theme}">\n</head>`);
+  if (!html.includes('manifest'))
+    html = html.replace('</head>',`  <link rel="manifest" href="manifest.json">\n</head>`);
+  if (!html.includes('serviceWorker'))
+    html = html.replace('</body>',`  <script>if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js'));<\/script>\n</body>`);
+
+  const zip = new JSZip();
+
+  // manifest.json
+  setP(18,'Generating PWA manifest.json...');
+  await sleep(200);
+  zip.file('www/manifest.json', JSON.stringify({
+    name: appName,
+    short_name: appName.slice(0,12),
+    description: desc,
+    start_url: './index.html',
+    scope: './',
+    display, orientation: orient,
+    theme_color: theme,
+    background_color: bg,
+    lang: 'en',
+    icons: [72,96,128,144,152,192,384,512].map(s=>({
+      src:`icons/icon-${s}.svg`, sizes:`${s}x${s}`, type:'image/svg+xml', purpose:'maskable any'
+    }))
+  }, null, 2));
+
+  // index.html + uploads
+  setP(28,'Adding your app files...');
+  await sleep(200);
+  zip.file('www/index.html', html);
+  for (const [name,file] of Object.entries(uploadedFiles)){
+    if (name==='index.html') continue;
+    if (file.bin){ zip.file('www/'+name, file.content.split(',')[1], {base64:true}); }
+    else { zip.file('www/'+name, file.content); }
+  }
+
+  // Service Worker
+  setP(38,'Generating offline-capable Service Worker...');
+  await sleep(250);
+  const cacheKey=`${slug}-v${version.replace(/\./g,'-')}`;
+  zip.file('www/sw.js',`// Service Worker — ${appName} v${version}
+const CACHE='${cacheKey}';
+const PRE=['./index.html','./manifest.json'];
+self.addEventListener('install',e=>{
+  e.waitUntil(caches.open(CACHE).then(c=>c.addAll(PRE)).then(()=>self.skipWaiting()));
+});
+self.addEventListener('activate',e=>{
+  e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));
+});
+self.addEventListener('fetch',e=>{
+  if(e.request.method!=='GET')return;
+  e.respondWith(caches.match(e.request).then(cached=>{
+    if(cached)return cached;
+    return fetch(e.request).then(r=>{
+      if(!r||r.status!==200||r.type==='opaque')return r;
+      const c=r.clone();
+      caches.open(CACHE).then(cache=>cache.put(e.request,c));
+      return r;
+    }).catch(()=>caches.match('./index.html'));
+  }));
+});`);
+
+  // Icons (SVG, all sizes)
+  setP(48,'Generating app icons...');
+  await sleep(200);
+  const mkIcon=sz=>{
+    const r=parseInt(theme.slice(1,3),16),g=parseInt(theme.slice(3,5),16),b=parseInt(theme.slice(5,7),16);
+    const d=`rgb(${Math.max(0,r-50)},${Math.max(0,g-50)},${Math.max(0,b-50)})`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${sz}" height="${sz}" viewBox="0 0 ${sz} ${sz}">
+<defs><linearGradient id="g" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="${theme}"/><stop offset="100%" stop-color="${d}"/></linearGradient></defs>
+<rect width="${sz}" height="${sz}" rx="${Math.round(sz*.22)}" fill="url(#g)"/>
+<text x="50%" y="56%" font-family="Arial,sans-serif" font-weight="800" font-size="${Math.round(sz*.48)}" fill="white" text-anchor="middle" dominant-baseline="middle">${(appName||'A')[0].toUpperCase()}</text>
+</svg>`;
+  };
+  [72,96,128,144,152,192,384,512].forEach(sz=>zip.file(`www/icons/icon-${sz}.svg`,mkIcon(sz)));
+
+  // Permissions
+  setP(58,'Building AndroidManifest.xml...');
+  await sleep(250);
+  const perms=[];
+  if(document.getElementById('pI').checked) perms.push('android.permission.INTERNET');
+  if(document.getElementById('pC').checked) perms.push('android.permission.CAMERA');
+  if(document.getElementById('pM').checked) perms.push('android.permission.RECORD_AUDIO');
+  if(document.getElementById('pL').checked){ perms.push('android.permission.ACCESS_FINE_LOCATION');perms.push('android.permission.ACCESS_COARSE_LOCATION'); }
+  if(document.getElementById('pS').checked){ perms.push('android.permission.READ_EXTERNAL_STORAGE');perms.push('android.permission.WRITE_EXTERNAL_STORAGE'); }
+  if(document.getElementById('pV').checked) perms.push('android.permission.VIBRATE');
+  if(document.getElementById('pN').checked) perms.push('android.permission.POST_NOTIFICATIONS');
+  const pXml=perms.map(p=>`    <uses-permission android:name="${p}"/>`).join('\n');
+  const scrOrient=orient==='any'?'unspecified':orient;
+  const fullscreen=display==='fullscreen';
+
+  zip.file('android/app/src/main/AndroidManifest.xml',
+`<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="${pkgId}"
+    android:versionCode="1"
+    android:versionName="${version}">
+
+${pXml}
+
+    <application
+        android:label="${appName}"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/AppTheme"
+        android:hardwareAccelerated="true"
+        android:usesCleartextTraffic="false"
+        android:networkSecurityConfig="@xml/network_security_config">
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:configChanges="orientation|screenSize|keyboardHidden|uiMode"
+            android:screenOrientation="${scrOrient}"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>`);
+
+  // MainActivity.java
+  setP(68,'Generating MainActivity.java...');
+  await sleep(300);
+  zip.file(`android/app/src/main/java/${pkgPath}/MainActivity.java`,
+`package ${pkgId};
+
+import android.annotation.SuppressLint;
+import android.app.Activity;
+import android.net.http.SslError;
+import android.os.Build;
+import android.os.Bundle;
+import android.view.View;
+import android.view.Window;
+import android.view.WindowManager;
+import android.webkit.*;
+
+public class MainActivity extends Activity {
+    private WebView webView;
+
+    @SuppressLint("SetJavaScriptEnabled")
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        requestWindowFeature(Window.FEATURE_NO_TITLE);
+        ${fullscreen?'getWindow().setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN,WindowManager.LayoutParams.FLAG_FULLSCREEN);':''}
+        webView = new WebView(this);
+        setContentView(webView);
+
+        WebSettings s = webView.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setDatabaseEnabled(true);
+        s.setGeolocationEnabled(true);
+        s.setLoadWithOverviewMode(true);
+        s.setUseWideViewPort(true);
+        s.setSupportZoom(false);
+        s.setBuiltInZoomControls(false);
+        s.setDisplayZoomControls(false);
+        s.setAllowFileAccessFromFileURLs(true);
+        s.setAllowUniversalAccessFromFileURLs(true);
+        s.setMediaPlaybackRequiresUserGesture(false);
+        s.setCacheMode(WebSettings.LOAD_DEFAULT);
+        s.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
+
+        webView.setScrollBarStyle(View.SCROLLBARS_INSIDE_OVERLAY);
+        webView.setWebViewClient(new WebViewClient() {
+            @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r){ return false; }
+            @Override public void onReceivedSslError(WebView v, SslErrorHandler h, SslError e){ h.proceed(); }
+        });
+        webView.setWebChromeClient(new WebChromeClient(){
+            @Override public boolean onConsoleMessage(ConsoleMessage m){
+                android.util.Log.d("${appName}", m.message()+" -- Line "+m.lineNumber()); return true;
+            }
+            @Override public void onGeolocationPermissionsShowPrompt(String o, GeolocationPermissions.Callback cb){ cb.invoke(o,true,false); }
+            @Override public void onPermissionRequest(PermissionRequest req){
+                if(Build.VERSION.SDK_INT>=Build.VERSION_CODES.LOLLIPOP) req.grant(req.getResources());
+            }
+        });
+        webView.loadUrl("file:///android_asset/www/index.html");
+    }
+
+    @Override public void onBackPressed(){ if(webView.canGoBack()) webView.goBack(); else super.onBackPressed(); }
+    @Override protected void onPause(){ super.onPause(); webView.onPause(); }
+    @Override protected void onResume(){ super.onResume(); webView.onResume(); }
+    @Override protected void onDestroy(){ webView.destroy(); super.onDestroy(); }
+}`);
+
+  // Gradle files
+  setP(76,'Writing Gradle build files...');
+  await sleep(200);
+  const safeAppName=appName.replace(/[^a-zA-Z0-9_]/g,'');
+  zip.file('android/app/build.gradle',
+`plugins { id 'com.android.application' }
+android {
+    compileSdk 34
+    namespace '${pkgId}'
+    defaultConfig {
+        applicationId '${pkgId}'
+        minSdk ${minSdk}
+        targetSdk 34
+        versionCode 1
+        versionName '${version}'
+    }
+    buildTypes {
+        release { minifyEnabled true; shrinkResources true; proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'),'proguard-rules.pro' }
+        debug { applicationIdSuffix '.debug'; debuggable true }
+    }
+    sourceSets { main { assets.srcDirs = ['src/main/assets'] } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_1_8; targetCompatibility JavaVersion.VERSION_1_8 }
+}
+dependencies {
+    implementation 'androidx.appcompat:appcompat:1.6.1'
+    implementation 'androidx.webkit:webkit:1.8.0'
+    implementation 'com.google.android.material:material:1.11.0'
+}`);
+
+  zip.file('android/build.gradle',
+`buildscript {
+    repositories { google(); mavenCentral() }
+    dependencies { classpath 'com.android.tools.build:gradle:8.2.0' }
+}
+allprojects { repositories { google(); mavenCentral() } }
+task clean(type: Delete) { delete rootProject.buildDir }`);
+
+  zip.file('android/settings.gradle',
+`pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+dependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral() } }
+rootProject.name = '${safeAppName}'
+include ':app'`);
+
+  zip.file('android/gradle.properties',
+`org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
+android.useAndroidX=true
+android.enableJetifier=true`);
+
+  zip.file('android/app/proguard-rules.pro',
+`-keep class ${pkgId}.** { *; }
+-keepattributes *Annotation*
+-keepattributes SourceFile,LineNumberTable`);
+
+  // Resources
+  setP(84,'Creating Android resources...');
+  await sleep(200);
+  zip.file('android/app/src/main/res/values/strings.xml',
+`<?xml version="1.0" encoding="utf-8"?>
+<resources><string name="app_name">${appName}</string></resources>`);
+
+  zip.file('android/app/src/main/res/values/styles.xml',
+`<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="AppTheme" parent="Theme.AppCompat.Light.NoActionBar">
+        <item name="colorPrimary">${theme}</item>
+        <item name="colorPrimaryDark">${bg}</item>
+        <item name="colorAccent">${theme}</item>
+        <item name="android:windowBackground">${bg}</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowFullscreen">${fullscreen}</item>
+    </style>
+</resources>`);
+
+  zip.file('android/app/src/main/res/xml/network_security_config.xml',
+`<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors><certificates src="system"/></trust-anchors>
+    </base-config>
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="true">localhost</domain>
+    </domain-config>
+</network-security-config>`);
+
+  // GitHub Actions
+  setP(90,'Adding GitHub Actions CI workflow...');
+  await sleep(200);
+  zip.file('.github/workflows/build.yml',
+`name: Build APK
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v3
+      - uses: actions/setup-java@v3
+        with: { java-version: '17', distribution: temurin, cache: gradle }
+      - name: Copy web assets
+        run: mkdir -p android/app/src/main/assets && cp -r www android/app/src/main/assets/
+      - name: Make gradlew executable
+        run: chmod +x android/gradlew
+      - name: Build Debug APK
+        run: ./gradlew assembleDebug
+        working-directory: android
+      - uses: actions/upload-artifact@v3
+        with:
+          name: ${slug}-debug.apk
+          path: android/app/build/outputs/apk/debug/*.apk`);
+
+  // README
+  setP(95,'Writing README...');
+  await sleep(150);
+  zip.file('README.md',
+`# ${appName} — APK Build Package
+**v${version}** | \`${pkgId}\` | by ${author}
+
+## ⚡ Quickest — PWABuilder (free, 60 sec, no install)
+1. Extract this ZIP
+2. Go to https://www.pwabuilder.com → "Package for stores" → Android → Upload Package
+3. Select the \`www/\` folder → Generate → download your **.apk**
+
+## 🛠 Android Studio
+1. Open \`android/\` folder in Android Studio
+2. Copy \`www/\` → \`android/app/src/main/assets/www/\`
+3. Build → Generate Signed APK
+
+## 🤖 GitHub Actions (auto-build)
+Push to GitHub → APK builds automatically → download from Actions tab
+
+## Project Structure
+\`\`\`
+www/                 ← Your web app
+  index.html
+  manifest.json
+  sw.js
+  icons/
+android/             ← Android wrapper
+  app/src/main/
+    java/${pkgPath}/MainActivity.java
+    res/values/
+    AndroidManifest.xml
+  build.gradle
+.github/workflows/   ← CI auto-build
+\`\`\`
+
+## Permissions: ${perms.join(', ')||'INTERNET'}
+`);
+
+  setP(99,'Compressing ZIP...');
+  await sleep(300);
+  blob = await zip.generateAsync({type:'blob',compression:'DEFLATE',compressionOptions:{level:7}});
+  setP(100,'✅ Done!');
+  await sleep(250);
+
+  // Finalize
+  document.getElementById('prog').classList.remove('show');
+  document.getElementById('buildBtn').disabled=false;
+  document.getElementById('s4').classList.remove('active');
+  document.getElementById('s4').classList.add('done');
+  document.getElementById('sn4').textContent='✓';
+
+  document.getElementById('outSub').textContent=
+    `${appName} v${version} · ${pkgId} · ${(blob.size/1024).toFixed(1)} KB · ${Object.keys(zip.files).length} files`;
+
+  document.getElementById('dlBtn').onclick=()=>{
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(blob);
+    a.download=`${slug}-apk-package.zip`;
+    a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href),15000);
+  };
+
+  const out=document.getElementById('out');
+  out.classList.add('show');
+  out.scrollIntoView({behavior:'smooth',block:'start'});
+}
+</script>
+</body>
+</html>
